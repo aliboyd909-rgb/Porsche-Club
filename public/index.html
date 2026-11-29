@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e0e12" />
+  <title>{{CLUB_NAME}}</title>
+  <!--PREVIEW-->
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <a href="#/" class="brand">{{CLUB_NAME}}</a>
+    <nav id="nav"></nav>
+  </header>
+  <main id="app"></main>
+  <div id="toast" hidden></div>
+  <script>window.CLUB_NAME = document.querySelector('.brand').textContent;</script>
+  <script src="/app.js"></script>
+</body>
+</html>
