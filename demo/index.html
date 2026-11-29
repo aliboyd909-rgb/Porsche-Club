@@ -983,7 +983,7 @@ mapView = function (e) {
       xy = pts.map((pt) => f(proj([pt.lat, pt.lon])));
     } else {
       const n = pts.length;
-      xy = pts.map((_, i) => [n === 1 ? W / 2 : W * 0.12 + (i * W * 0.76) / (n - 1), n === 1 ? H / 2 : H * (i % 2 ? 0.32 : 0.68)]);
+      xy = pts.map((_, i) => [n === 1 ? W / 2 : W * 0.08 + (i * W * 0.84) / (n - 1), n === 1 ? H / 2 : H * (i % 2 ? 0.3 : 0.7)]);
       line = xy;
     }
     const d = line.length > 1 ? 'M' + line.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') : '';
@@ -995,7 +995,11 @@ mapView = function (e) {
       // Label on the side away from the nearest other point, so neighbours don't collide.
       let near = null, best = Infinity;
       xy.forEach(([ox, oy], j) => { const dd = (ox - x) ** 2 + (oy - y) ** 2; if (j !== i && dd < best) { best = dd; near = ox; } });
-      const right = near === null || best > 140 ** 2 ? x < W * 0.62 : near <= x;
+      let right = near === null || best > 140 ** 2 ? x < W * 0.62 : near <= x;
+      // Keep labels inside the map: flip to the other side if they'd run off the edge.
+      const w = label.length * 7.4 + 13;
+      if (right && x + w > W - 6) right = false;
+      else if (!right && x - w < 6) right = true;
       return '<circle cx="' + x + '" cy="' + y + '" r="' + (first || last ? 7 : 5.5) + '" fill="' + (last ? '#d5001c' : first ? '#0e0e12' : '#fff') + '" stroke="' + (last ? '#d5001c' : '#0e0e12') + '" stroke-width="2.5"/>'
         + (W > 420 || first || last ? '<text x="' + (x + (right ? 13 : -13)) + '" y="' + (y + 4.5) + '" text-anchor="' + (right ? 'start' : 'end') + '">' + label + '</text>' : '');
     }).join('');
