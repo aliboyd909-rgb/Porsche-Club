@@ -61,6 +61,14 @@ test('board creates an event with a route; members RSVP and cancel', async () =>
   assert.equal((await call(`/events/${e.id}`)).status, 404);
 });
 
+test('board can paste a Google Maps link to fill in the route', async () => {
+  const url = 'https://www.google.com/maps/dir/Goodwood/Midhurst/Petworth/Brooklands/@51,-0.6,10z';
+  assert.equal((await call('/route-link', 'POST', { url })).status, 401);
+  const { body } = await call('/route-link', 'POST', { url }, true);
+  assert.deepEqual([body.meetingPoint, body.stops, body.destination], ['Goodwood', ['Midhurst', 'Petworth'], 'Brooklands']);
+  assert.match((await call('/route-link', 'POST', { url: 'https://example.com' }, true)).body.error, /Only Google Maps/);
+});
+
 test('RSVPs close once the event starts', async () => {
   const { body: e } = await call('/events', 'POST', { title: 'Track day', start: new Date(Date.now() - 3600e3).toISOString(), destination: 'Silverstone' }, true);
   assert.equal(e.closed, true);

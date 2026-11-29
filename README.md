@@ -3,7 +3,8 @@
 A minimal events site for a Porsche club. Black, white and Guards Red.
 
 - **Events**: board members post drives and meets with a title, date and time, meeting point, stops, destination and description.
-- **Map and route**: when a board member saves an event, the site finds each place (meeting point → stops → destination) and works out the real driving route, with distance and drive time. Each event page draws that route on a plain grey map. *Open in Google Maps* opens directions with every stop already filled in. Board members can also paste a link to a route planned elsewhere (Google Maps, Calimoto, Kurviger...) for members to follow exactly.
+- **Paste a Google Maps link**: plan the drive in Google Maps, tap *Share*, and paste the link into the new event form. The meeting point, stops and destination fill themselves in (short `maps.app.goo.gl` links work too), and members' *Open in Google Maps* button opens that exact route.
+- **Map and route**: when a board member saves an event, the site finds each place (meeting point → stops → destination) and works out the real driving route, with distance and drive time. Each event page draws that route on a plain grey map. *Open in Google Maps* opens directions with every stop already filled in. Links from other route planners (Calimoto, Kurviger...) can't fill in the places, but are kept as a *Full route* button.
 - **RSVP**: members tap *I'm going* with their name and car. Set a number of places to cap numbers; extra people go on a waiting list and move up if someone drops out. RSVPs close when the event starts.
 - **Share**: *Share on WhatsApp* posts the event to your group chat, and event links (`/e/<id>`) show a preview with the date and route. *Add to calendar* downloads the event for any calendar app.
 - **Board**: board members sign in with the board PIN (remembered on that device) to post, edit and delete events.

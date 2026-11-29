@@ -6,6 +6,7 @@ const { createStore } = require('./lib/store');
 const logic = require('./lib/logic');
 const { publicEvent, applyFields } = require('./lib/events');
 const { planRoute } = require('./lib/route');
+const gmaps = require('./lib/gmaps');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOARD_PIN = process.env.BOARD_PIN || 'changeme';
@@ -127,6 +128,23 @@ async function handleApi(req, res) {
   // POST /api/board/check
   if (parts[1] === 'board' && parts[2] === 'check' && method === 'POST') {
     return isBoard(req) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'Wrong PIN' });
+  }
+
+  // POST /api/route-link (board) - read the places out of a pasted Google Maps link
+  if (parts[1] === 'route-link' && method === 'POST') {
+    if (!isBoard(req)) return send(res, 401, { error: 'Board PIN required' });
+    let parsed = gmaps.parseMapsLink(body.url);
+    let link = String(body.url || '').trim();
+    if (parsed.short) {
+      try {
+        link = await gmaps.resolveMapsLink(body.url);
+      } catch (err) {
+        return send(res, 200, { error: err.message });
+      }
+      parsed = gmaps.parseMapsLink(link);
+    }
+    if (parsed.error) return send(res, 200, { error: parsed.error });
+    return send(res, 200, { places: parsed.places, ...gmaps.toFields(parsed.places), link: link.slice(0, 500) });
   }
 
   if (parts[1] !== 'events') return send(res, 404, { error: 'Not found' });

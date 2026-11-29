@@ -21,7 +21,7 @@ function rep(s, old, neu) {
 const modules = `
 const __mods = {};
 const require = (name) => __mods[name.replace(/^.*\\//, '').replace(/\\.js$/, '')];
-${['logic', 'events'].map((m) => `{ const module = { exports: {} }; ${read(`lib/${m}.js`)}\n__mods['${m}'] = module.exports; }`).join('\n')}
+${['logic', 'events', 'gmaps'].map((m) => `{ const module = { exports: {} }; ${read(`lib/${m}.js`)}\n__mods['${m}'] = module.exports; }`).join('\n')}
 `;
 
 const demo = `
@@ -68,6 +68,14 @@ function demoApi(pathname, method, headers, body) {
   const parts = pathname.split('/').filter(Boolean);
   const events = demoData.events;
   if (parts[1] === 'board' && parts[2] === 'check') return board ? [200, { ok: true }] : [401, { error: 'Wrong PIN' }];
+  if (parts[1] === 'route-link') {
+    if (!board) return [401, { error: 'Board PIN required' }];
+    const G = require('gmaps');
+    const r = G.parseMapsLink(body.url);
+    if (r.short) return [200, { error: 'Short Share links are read on the live site. In the preview, open the link and paste the long one from the address bar.' }];
+    if (r.error) return [200, { error: r.error }];
+    return [200, { places: r.places, ...G.toFields(r.places), link: body.url }];
+  }
   if (parts[1] !== 'events') return [404, { error: 'Not found' }];
   if (parts.length === 2 && method === 'GET') return [200, events.slice().sort((a, b) => new Date(a.start) - new Date(b.start)).map((e) => publicEvent(e))];
   if (parts.length === 2 && method === 'POST') {

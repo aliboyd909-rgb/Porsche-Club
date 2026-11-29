@@ -140,6 +140,15 @@ input:focus, textarea:focus { outline: none; border-color: var(--black); box-sha
 .panel form { gap: 14px; }
 .inline { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
 
+.route-box { display: grid; gap: 8px; padding: 20px; background: var(--grey-1); border-left: 3px solid var(--black); }
+.route-box input { font-size: 16px; }
+.link-status { margin: 0; min-height: 1.5em; font-size: 14px; color: var(--grey-4); }
+.link-status.ok { color: var(--black); }
+.link-status.warn { color: var(--red); }
+@keyframes filled { from { background: #fbe3e6; } to { background: var(--white); } }
+input.filled, textarea.filled { animation: filled 1.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { input.filled, textarea.filled { animation: none; } }
+
 #toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20;
   background: var(--black); color: var(--white); padding: 14px 22px; font-size: 14px;
@@ -213,7 +222,7 @@ function cleanLink(v) {
   if (!s) return '';
   try {
     const u = new URL(s);
-    return u.protocol === 'https:' ? u.toString().slice(0, 500) : null;
+    return u.protocol === 'https:' && u.toString().length <= 2000 ? u.toString() : null;
   } catch {
     return null;
   }
@@ -315,6 +324,96 @@ function applyFields(e, body, creating) {
 module.exports = { publicEvent, applyFields };
 
 __mods['events'] = module.exports; }
+{ const module = { exports: {} }; // Reads the places out of a Google Maps directions link, so the board can paste one
+// link and have the meeting point, stops and destination filled in.
+//
+// Handles the forms Google Maps gives out:
+//   https://www.google.com/maps/dir/Start/Stop/Finish/@51.1,-0.6,10z/data=...   (browser address bar)
+//   https://www.google.com/maps/dir/?api=1&origin=..&destination=..&waypoints=a|b
+//   https://maps.google.com/?saddr=Start&daddr=Stop+to:Finish                     (older links)
+//   https://www.google.com/maps/place/Somewhere/...                               (a single place)
+//   https://maps.app.goo.gl/abc123                                                (Share button: resolved first)
+
+const isGoogleHost = (host) => /(^|\.)google\.[a-z.]+$/.test(host) || host === 'goo.gl' || host.endsWith('.goo.gl') || host === 'g.co';
+const isShortLink = (u) => u.hostname === 'maps.app.goo.gl' || u.hostname === 'goo.gl' || u.hostname === 'g.co';
+
+function toUrl(text) {
+  const s = String(text ?? '').trim();
+  const m = s.match(/https?:\/\/\S+/); // the Share button sometimes adds words before the link
+  try { return m ? new URL(m[0]) : null; } catch { return null; }
+}
+
+const decode = (seg) => {
+  try { return decodeURIComponent(seg.replace(/\+/g, ' ')).replace(/\s+/g, ' ').trim(); } catch { return seg.trim(); }
+};
+
+// "My location" and similar mean "wherever you are", which isn't a place for the club.
+const isHere = (p) => /^(my|your) location$/i.test(p);
+
+// Returns { places: [...] } or { error }.
+function parseMapsLink(text) {
+  const u = toUrl(text);
+  if (!u) return { error: 'That doesn’t look like a link.' };
+  if (!isGoogleHost(u.hostname)) return { error: 'Only Google Maps links can fill in the places. The link is kept as the route to follow.' };
+  if (isShortLink(u)) return { short: true };
+
+  let places = [];
+  const q = u.searchParams;
+  const path = u.pathname;
+  const dir = path.match(/\/maps\/dir\/(.*)$/);
+  if (q.get('origin') || q.get('destination')) {
+    places = [q.get('origin'), ...(q.get('waypoints') || '').split('|'), q.get('destination')];
+  } else if (q.get('saddr') || q.get('daddr')) {
+    places = [q.get('saddr'), ...(q.get('daddr') || '').split(/\s*\+?to:\s*/)];
+  } else if (dir) {
+    for (const seg of dir[1].split('/')) {
+      if (seg.startsWith('@') || seg.startsWith('data=') || seg.startsWith('am=')) break;
+      places.push(decode(seg));
+    }
+  } else {
+    const place = path.match(/\/maps\/place\/([^/]+)/);
+    if (place) places = [decode(place[1])];
+    else if (q.get('q')) places = [q.get('q')];
+  }
+  places = places.map((p) => String(p ?? '').replace(/\s+/g, ' ').trim()).filter((p) => p && !isHere(p));
+  if (!places.length) return { error: 'No places found in that link. Open the route in Google Maps, tap Share and copy the link.' };
+  return { places };
+}
+
+// Splits places into the form's fields. More than 10 places: the extra stops are dropped.
+function toFields(places) {
+  if (places.length === 1) return { meetingPoint: '', stops: [], destination: places[0], dropped: 0 };
+  const middle = places.slice(1, -1);
+  return { meetingPoint: places[0], stops: middle.slice(0, 8), destination: places[places.length - 1], dropped: Math.max(0, middle.length - 8) };
+}
+
+// Follows a short Share link (maps.app.goo.gl/...) to the full Google Maps link.
+// Only ever follows redirects to Google's own sites.
+async function resolveMapsLink(text, { fetchImpl = fetch } = {}) {
+  try {
+    return await follow(text, fetchImpl);
+  } catch {
+    throw new Error('Couldn’t open that short link. Open it in your browser and paste the long link from the address bar.');
+  }
+}
+
+async function follow(text, fetchImpl) {
+  let u = toUrl(text);
+  for (let hop = 0; u && hop < 6; hop++) {
+    if (u.hostname === 'consent.google.com' && u.searchParams.get('continue')) { u = toUrl(u.searchParams.get('continue')); continue; }
+    if (!isShortLink(u)) return u.toString();
+    const res = await fetchImpl(u.toString(), { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
+    const next = res.headers.get('location');
+    if (!next) break;
+    u = new URL(next, u);
+    if (!isGoogleHost(u.hostname)) break;
+  }
+  throw new Error('Couldn’t open that short link. Open it in your browser and paste the long link from the address bar.');
+}
+
+module.exports = { parseMapsLink, toFields, resolveMapsLink };
+
+__mods['gmaps'] = module.exports; }
 
 
 // ---------- demo backend (this browser only) ----------
@@ -360,6 +459,14 @@ function demoApi(pathname, method, headers, body) {
   const parts = pathname.split('/').filter(Boolean);
   const events = demoData.events;
   if (parts[1] === 'board' && parts[2] === 'check') return board ? [200, { ok: true }] : [401, { error: 'Wrong PIN' }];
+  if (parts[1] === 'route-link') {
+    if (!board) return [401, { error: 'Board PIN required' }];
+    const G = require('gmaps');
+    const r = G.parseMapsLink(body.url);
+    if (r.short) return [200, { error: 'Short Share links are read on the live site. In the preview, open the link and paste the long one from the address bar.' }];
+    if (r.error) return [200, { error: r.error }];
+    return [200, { places: r.places, ...G.toFields(r.places), link: body.url }];
+  }
   if (parts[1] !== 'events') return [404, { error: 'Not found' }];
   if (parts.length === 2 && method === 'GET') return [200, events.slice().sort((a, b) => new Date(a.start) - new Date(b.start)).map((e) => publicEvent(e))];
   if (parts.length === 2 && method === 'POST') {
@@ -507,6 +614,10 @@ function directionsUrl(e) {
   return 'https://www.google.com/maps/dir/' + parts.map(encodeURIComponent).join('/');
 }
 
+function isGoogleLink(s) {
+  try { const host = new URL(s).hostname; return /(^|\.)google\.[a-z.]+$/.test(host) || /(^|\.)goo\.gl$/.test(host); } catch { return false; }
+}
+
 const miles = (m) => (m / 1609.344 < 10 ? (m / 1609.344).toFixed(1) : Math.round(m / 1609.344)) + ' mi';
 function driveTime(s) {
   const mins = Math.max(1, Math.round(s / 60));
@@ -626,8 +737,9 @@ async function renderEvent(id) {
     mapView(e),
     h('ol', { class: 'route' }, p.map((pt, i) => h('li', {}, h('span', {}, labels[i]), pt))),
     h('div', { class: 'actions' },
-      h('a', { class: 'btn', href: directionsUrl(e), target: '_blank', rel: 'noopener' }, 'Open in Google Maps'),
-      e.routeLink ? h('a', { class: 'btn ghost', href: e.routeLink, target: '_blank', rel: 'noopener' }, 'Full route') : null),
+      // A pasted Google link opens the exact route the board planned; otherwise build one from the places.
+      h('a', { class: 'btn', href: isGoogleLink(e.routeLink) ? e.routeLink : directionsUrl(e), target: '_blank', rel: 'noopener' }, 'Open in Google Maps'),
+      e.routeLink && !isGoogleLink(e.routeLink) ? h('a', { class: 'btn ghost', href: e.routeLink, target: '_blank', rel: 'noopener' }, 'Full route') : null),
   ];
 
   const list = (people) => h('ul', { class: 'people' }, people.map((a) =>
@@ -726,6 +838,43 @@ function renderForm(e) {
   const desc = h('textarea', { name: 'description', rows: 8 });
   desc.value = e.description;
 
+  // Paste a Google Maps link: the meeting point, stops and destination fill in from it.
+  const link = input('routeLink', { inputmode: 'url', autocomplete: 'off', placeholder: 'https://maps.app.goo.gl/…' });
+  const linkStatus = h('p', { class: 'link-status', 'aria-live': 'polite' });
+  let lastLink = link.value.trim();
+  let timer;
+  const readLink = async () => {
+    const value = link.value.trim();
+    if (value === lastLink) return;
+    lastLink = value;
+    linkStatus.className = 'link-status';
+    if (!value) { linkStatus.textContent = ''; return; }
+    const url = (value.match(/https?:\/\/\S+/) || [])[0];
+    if (!url) { linkStatus.textContent = 'Paste the whole link, starting https://'; return; }
+    if (url !== value) { link.value = url; lastLink = url; } // Share sometimes adds text before the link
+    linkStatus.textContent = 'Reading the link…';
+    try {
+      const r = await api('/route-link', { method: 'POST', body: { url } });
+      if (link.value.trim() !== url) return; // changed while we were reading
+      if (r.error) { linkStatus.textContent = r.error; linkStatus.classList.add('warn'); return; }
+      const form = link.form;
+      form.meetingPoint.value = r.meetingPoint;
+      form.destination.value = r.destination;
+      form.stops.value = r.stops.join('\n');
+      for (const el of [form.meetingPoint, form.destination, form.stops]) {
+        el.classList.remove('filled'); void el.offsetWidth; el.classList.add('filled');
+      }
+      const n = r.places.length;
+      linkStatus.textContent = `Filled in ${n} place${n === 1 ? '' : 's'} from the link: ${r.places.map((p) => p.split(',')[0]).join(' → ')}.`
+        + (r.dropped ? ` ${r.dropped} extra stop${r.dropped === 1 ? ' was' : 's were'} left out (8 at most).` : '');
+      linkStatus.classList.add('ok');
+    } catch (err) {
+      linkStatus.textContent = err.message; linkStatus.classList.add('warn');
+    }
+  };
+  link.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(readLink, 250); });
+  link.addEventListener('change', readLink);
+
   show(
     h('p', { class: 'eyebrow' }, 'Board'),
     h('h1', {}, creating ? 'New event' : 'Edit event'),
@@ -753,11 +902,13 @@ function renderForm(e) {
       h('div', { class: 'grid2' },
         field('Start', input('start', { type: 'datetime-local', required: true })),
         field('Finish · optional', input('end', { type: 'datetime-local' }))),
+      h('div', { class: 'route-box' },
+        field('Google Maps link', link, 'Plan the drive in Google Maps, tap Share and paste the link here. The places below fill themselves in.'),
+        linkStatus),
       h('div', { class: 'grid2' },
         field('Meeting point', input('meetingPoint', { maxlength: 120, placeholder: 'Place name, address or postcode' })),
         field('Destination', input('destination', { maxlength: 120, placeholder: 'Where the drive ends' }))),
       field('Stops along the way', stops, 'One per line, in order. Up to 8.'),
-      field('Route link', input('routeLink', { type: 'url', maxlength: 500, placeholder: 'https://' }), 'Optional. A route from Google Maps, Calimoto, Kurviger etc. to follow exactly.'),
       field('Description', desc, 'Plan for the day, pace, food stops, dress code...'),
       h('div', { class: 'grid2' },
         field('Places', input('capacity', { type: 'number', min: 0, max: 500 }), '0 = no limit'),

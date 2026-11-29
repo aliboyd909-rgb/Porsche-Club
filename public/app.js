@@ -91,6 +91,10 @@ function directionsUrl(e) {
   return 'https://www.google.com/maps/dir/' + parts.map(encodeURIComponent).join('/');
 }
 
+function isGoogleLink(s) {
+  try { const host = new URL(s).hostname; return /(^|\.)google\.[a-z.]+$/.test(host) || /(^|\.)goo\.gl$/.test(host); } catch { return false; }
+}
+
 const miles = (m) => (m / 1609.344 < 10 ? (m / 1609.344).toFixed(1) : Math.round(m / 1609.344)) + ' mi';
 function driveTime(s) {
   const mins = Math.max(1, Math.round(s / 60));
@@ -210,8 +214,9 @@ async function renderEvent(id) {
     mapView(e),
     h('ol', { class: 'route' }, p.map((pt, i) => h('li', {}, h('span', {}, labels[i]), pt))),
     h('div', { class: 'actions' },
-      h('a', { class: 'btn', href: directionsUrl(e), target: '_blank', rel: 'noopener' }, 'Open in Google Maps'),
-      e.routeLink ? h('a', { class: 'btn ghost', href: e.routeLink, target: '_blank', rel: 'noopener' }, 'Full route') : null),
+      // A pasted Google link opens the exact route the board planned; otherwise build one from the places.
+      h('a', { class: 'btn', href: isGoogleLink(e.routeLink) ? e.routeLink : directionsUrl(e), target: '_blank', rel: 'noopener' }, 'Open in Google Maps'),
+      e.routeLink && !isGoogleLink(e.routeLink) ? h('a', { class: 'btn ghost', href: e.routeLink, target: '_blank', rel: 'noopener' }, 'Full route') : null),
   ];
 
   const list = (people) => h('ul', { class: 'people' }, people.map((a) =>
@@ -310,6 +315,43 @@ function renderForm(e) {
   const desc = h('textarea', { name: 'description', rows: 8 });
   desc.value = e.description;
 
+  // Paste a Google Maps link: the meeting point, stops and destination fill in from it.
+  const link = input('routeLink', { inputmode: 'url', autocomplete: 'off', placeholder: 'https://maps.app.goo.gl/…' });
+  const linkStatus = h('p', { class: 'link-status', 'aria-live': 'polite' });
+  let lastLink = link.value.trim();
+  let timer;
+  const readLink = async () => {
+    const value = link.value.trim();
+    if (value === lastLink) return;
+    lastLink = value;
+    linkStatus.className = 'link-status';
+    if (!value) { linkStatus.textContent = ''; return; }
+    const url = (value.match(/https?:\/\/\S+/) || [])[0];
+    if (!url) { linkStatus.textContent = 'Paste the whole link, starting https://'; return; }
+    if (url !== value) { link.value = url; lastLink = url; } // Share sometimes adds text before the link
+    linkStatus.textContent = 'Reading the link…';
+    try {
+      const r = await api('/route-link', { method: 'POST', body: { url } });
+      if (link.value.trim() !== url) return; // changed while we were reading
+      if (r.error) { linkStatus.textContent = r.error; linkStatus.classList.add('warn'); return; }
+      const form = link.form;
+      form.meetingPoint.value = r.meetingPoint;
+      form.destination.value = r.destination;
+      form.stops.value = r.stops.join('\n');
+      for (const el of [form.meetingPoint, form.destination, form.stops]) {
+        el.classList.remove('filled'); void el.offsetWidth; el.classList.add('filled');
+      }
+      const n = r.places.length;
+      linkStatus.textContent = `Filled in ${n} place${n === 1 ? '' : 's'} from the link: ${r.places.map((p) => p.split(',')[0]).join(' → ')}.`
+        + (r.dropped ? ` ${r.dropped} extra stop${r.dropped === 1 ? ' was' : 's were'} left out (8 at most).` : '');
+      linkStatus.classList.add('ok');
+    } catch (err) {
+      linkStatus.textContent = err.message; linkStatus.classList.add('warn');
+    }
+  };
+  link.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(readLink, 250); });
+  link.addEventListener('change', readLink);
+
   show(
     h('p', { class: 'eyebrow' }, 'Board'),
     h('h1', {}, creating ? 'New event' : 'Edit event'),
@@ -337,11 +379,13 @@ function renderForm(e) {
       h('div', { class: 'grid2' },
         field('Start', input('start', { type: 'datetime-local', required: true })),
         field('Finish · optional', input('end', { type: 'datetime-local' }))),
+      h('div', { class: 'route-box' },
+        field('Google Maps link', link, 'Plan the drive in Google Maps, tap Share and paste the link here. The places below fill themselves in.'),
+        linkStatus),
       h('div', { class: 'grid2' },
         field('Meeting point', input('meetingPoint', { maxlength: 120, placeholder: 'Place name, address or postcode' })),
         field('Destination', input('destination', { maxlength: 120, placeholder: 'Where the drive ends' }))),
       field('Stops along the way', stops, 'One per line, in order. Up to 8.'),
-      field('Route link', input('routeLink', { type: 'url', maxlength: 500, placeholder: 'https://' }), 'Optional. A route from Google Maps, Calimoto, Kurviger etc. to follow exactly.'),
       field('Description', desc, 'Plan for the day, pace, food stops, dress code...'),
       h('div', { class: 'grid2' },
         field('Places', input('capacity', { type: 'number', min: 0, max: 500 }), '0 = no limit'),
