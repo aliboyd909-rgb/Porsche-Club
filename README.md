@@ -39,6 +39,11 @@ Same as the 5-a-side booker: a free **Neon** Postgres database plus a free **Ren
    Environment variables: `DATABASE_URL`, `BOARD_PIN`, `CLUB_NAME`.
 3. Deploy and share the link with the club.
 
+## Demo page
+
+`node tools/build-demo.js` builds `demo/index.html`: the whole site in one file with sample events, no server needed.
+Changes are saved only in the viewer's browser, and the board PIN is `1234`. Send it round to try the site out.
+
 ## Tests
 
 ```bash

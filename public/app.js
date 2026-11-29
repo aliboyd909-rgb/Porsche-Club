@@ -20,7 +20,15 @@ function h(tag, attrs = {}, ...children) {
 // Puts nodes on the page, skipping empty slots (null/false) at any depth.
 const show = (...nodes) => $app.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
 
-const pin = () => localStorage.getItem('boardPin') || '';
+// Saved on this device. Falls back to memory where the browser refuses storage.
+const memory = {};
+const ls = {
+  get(k) { try { return localStorage.getItem(k); } catch { return memory[k] ?? null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { memory[k] = v; } },
+  del(k) { try { localStorage.removeItem(k); } catch { delete memory[k]; } },
+};
+
+const pin = () => ls.get('boardPin') || '';
 const isBoard = () => Boolean(pin());
 
 async function api(path, { method = 'GET', body } = {}) {
@@ -30,7 +38,7 @@ async function api(path, { method = 'GET', body } = {}) {
     body: body && JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && isBoard()) { localStorage.removeItem('boardPin'); }
+  if (res.status === 401 && isBoard()) { ls.del('boardPin'); }
   if (!res.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
@@ -56,11 +64,11 @@ function toLocalInput(iso) {
 }
 
 // My RSVPs, remembered on this device so I can cancel my own.
-const mine = () => JSON.parse(localStorage.getItem('rsvps') || '{}');
+const mine = () => JSON.parse(ls.get('rsvps') || '{}');
 function remember(eventId, rsvp) {
   const all = mine();
   if (rsvp) all[eventId] = rsvp; else delete all[eventId];
-  localStorage.setItem('rsvps', JSON.stringify(all));
+  ls.set('rsvps', JSON.stringify(all));
 }
 
 // ---------- maps ----------
@@ -84,6 +92,10 @@ function directionsUrl(e) {
   u.searchParams.set('destination', p[p.length - 1]);
   if (p.length > 2) u.searchParams.set('waypoints', p.slice(1, -1).join('|'));
   return u.toString();
+}
+
+function mapView(e) {
+  return h('div', { class: 'map' }, h('iframe', { src: mapEmbed(e), loading: 'lazy', referrerpolicy: 'no-referrer-when-downgrade', title: 'Route map' }));
 }
 
 // ---------- sharing & calendar ----------
@@ -118,13 +130,13 @@ function dateBlock(iso) {
 }
 
 function eventRow(e, base) {
-  const route = [e.meetingPoint, e.destination].filter(Boolean).join(' → ');
+  const where = [e.meetingPoint, e.destination].filter(Boolean).join(' → ');
   const count = e.capacity ? [h('b', {}, e.going.length), ` / ${e.capacity}`] : [h('b', {}, e.going.length), ' going'];
   return h('a', { class: 'row', href: `${base}${e.id}` },
     dateBlock(e.start),
     h('div', {},
       h('p', { class: 'row-title' }, e.title),
-      h('p', { class: 'row-meta' }, `${fmt(e.start, { weekday: 'short' })} ${fmtTime(e.start)}${route ? ' · ' + route : ''}`)),
+      h('p', { class: 'row-meta' }, `${fmt(e.start, { weekday: 'short' })} ${fmtTime(e.start)}${where ? ' · ' + where : ''}`)),
     h('div', { class: 'count' }, ...count));
 }
 
@@ -141,7 +153,7 @@ function eventList(events, base) {
 
 async function renderHome() {
   const events = await api('/events');
-  show(eventList(events, '#/event/'));
+  show(eventList(events, '#event-'));
 }
 
 async function renderEvent(id) {
@@ -159,9 +171,9 @@ async function renderEvent(id) {
 
   const p = points(e);
   const labels = p.map((_, i) => (i === 0 && e.meetingPoint ? 'Meet' : i === p.length - 1 && e.destination ? 'Finish' : 'Stop'));
-  const route = [
+  const routeSection = [
     h('h2', {}, 'Route'),
-    h('div', { class: 'map' }, h('iframe', { src: mapEmbed(e), loading: 'lazy', referrerpolicy: 'no-referrer-when-downgrade', title: 'Route map' })),
+    mapView(e),
     h('ol', { class: 'route' }, p.map((pt, i) => h('li', {}, h('span', {}, labels[i]), pt))),
     h('div', { class: 'actions' },
       h('a', { class: 'btn', href: directionsUrl(e), target: '_blank', rel: 'noopener' }, 'Open in Google Maps'),
@@ -191,7 +203,7 @@ async function renderEvent(id) {
       try {
         const res = await api(`/events/${e.id}/rsvp`, { method: 'POST', body });
         remember(e.id, { attendeeId: res.attendeeId, token: res.token });
-        localStorage.setItem('me', JSON.stringify(body));
+        ls.set('me', JSON.stringify(body));
         toast(res.status === 'going' ? "You're going" : "You're on the waiting list");
         route();
       } catch (err) { toast(err.message); }
@@ -200,7 +212,7 @@ async function renderEvent(id) {
         h('label', {}, 'Name', h('input', { name: 'name', required: true, maxlength: 40, autocomplete: 'name' })),
         h('label', {}, 'Car', h('input', { name: 'car', maxlength: 60, placeholder: 'e.g. 911 Carrera S, Guards Red' })),
         h('button', { class: 'btn red', type: 'submit' }, full ? 'Join waiting list' : "I'm going"))));
-    const me = JSON.parse(localStorage.getItem('me') || '{}');
+    const me = JSON.parse(ls.get('me') || '{}');
     rsvp.querySelector('[name=name]').value = me.name || '';
     rsvp.querySelector('[name=car]').value = me.car || '';
   }
@@ -210,7 +222,7 @@ async function renderEvent(id) {
     h('h1', {}, e.title),
     facts,
     e.description ? h('p', { class: 'description' }, e.description) : null,
-    ...route,
+    ...routeSection,
     h('h2', {}, `Going · ${e.going.length}${e.capacity ? ' / ' + e.capacity : ''}`),
     rsvp,
     e.going.length ? list(e.going) : h('p', { class: 'muted' }, 'Nobody yet. Be the first.'),
@@ -218,7 +230,7 @@ async function renderEvent(id) {
     h('div', { class: 'actions', style: 'margin-top:40px' },
       h('a', { class: 'btn ghost', href: 'https://wa.me/?text=' + encodeURIComponent(shareText(e)), target: '_blank', rel: 'noopener' }, 'Share on WhatsApp'),
       h('button', { class: 'btn ghost', onclick: () => downloadIcs(e) }, 'Add to calendar'),
-      isBoard() ? h('a', { class: 'btn ghost', href: `#/board/edit/${e.id}` }, 'Edit') : null),
+      isBoard() ? h('a', { class: 'btn ghost', href: `#edit-${e.id}` }, 'Edit') : null),
   );
 }
 
@@ -234,7 +246,7 @@ function renderLogin() {
       const value = new FormData(ev.target).get('pin');
       const res = await fetch('/api/board/check', { method: 'POST', headers: { 'X-Board-Pin': value } });
       if (!res.ok) return toast('Wrong PIN');
-      localStorage.setItem('boardPin', value);
+      ls.set('boardPin', value);
       route();
     } },
       h('label', {}, 'Board PIN', h('input', { name: 'pin', type: 'password', required: true, autocomplete: 'current-password' })),
@@ -246,13 +258,13 @@ async function renderBoard() {
   show(
     h('p', { class: 'eyebrow' }, 'Board'),
     h('h1', {}, 'Events'),
-    h('div', { class: 'actions' }, h('a', { class: 'btn red', href: '#/board/new' }, 'New event')),
-    eventList(events, '#/event/'));
+    h('div', { class: 'actions' }, h('a', { class: 'btn red', href: '#new-event' }, 'New event')),
+    eventList(events, '#event-'));
 }
 
 function renderForm(e) {
   const creating = !e;
-  e = e || { title: '', start: '', end: '', meetingPoint: '', destination: '', stops: [], routeLink: '', description: '', capacity: 0, postedBy: localStorage.getItem('boardName') || '' };
+  e = e || { title: '', start: '', end: '', meetingPoint: '', destination: '', stops: [], routeLink: '', description: '', capacity: 0, postedBy: ls.get('boardName') || '' };
   const field = (label, input, hint) => h('label', {}, label, hint ? h('small', {}, hint) : null, input);
   const input = (name, attrs = {}) => {
     const el = h('input', { name, ...attrs });
@@ -278,9 +290,9 @@ function renderForm(e) {
       };
       try {
         const saved = await api(creating ? '/events' : `/events/${e.id}`, { method: creating ? 'POST' : 'PATCH', body });
-        localStorage.setItem('boardName', f.postedBy || '');
+        ls.set('boardName', f.postedBy || '');
         toast(creating ? 'Event posted' : 'Saved');
-        location.hash = `#/event/${saved.id}`;
+        location.hash = `#event-${saved.id}`;
       } catch (err) { toast(err.message); }
     } },
       field('Title', input('title', { required: true, maxlength: 80, placeholder: 'e.g. Sunday Breakfast Run' })),
@@ -298,18 +310,19 @@ function renderForm(e) {
         field('Organised by', input('postedBy', { maxlength: 40 }), 'Your name')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn red', type: 'submit' }, creating ? 'Post event' : 'Save'),
-        h('a', { class: 'btn ghost', href: creating ? '#/board' : `#/event/${e.id}` }, 'Cancel'),
-        creating ? null : h('button', { class: 'btn link', type: 'button', style: 'margin-left:auto', onclick: async () => {
-          if (!confirm(`Delete "${e.title}"? This can't be undone.`)) return;
-          try { await api(`/events/${e.id}`, { method: 'DELETE' }); toast('Deleted'); location.hash = '#/board'; }
+        h('a', { class: 'btn ghost', href: creating ? '#board' : `#event-${e.id}` }, 'Cancel'),
+        creating ? null : h('button', { class: 'btn link', type: 'button', style: 'margin-left:auto', onclick: async (ev) => {
+          const b = ev.currentTarget;
+          if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; b.style.color = 'var(--red)'; return; }
+          try { await api(`/events/${e.id}`, { method: 'DELETE' }); toast('Deleted'); location.hash = '#board'; }
           catch (err) { toast(err.message); }
         } }, 'Delete event'))));
 }
 
 function signOut() {
-  localStorage.removeItem('boardPin');
+  ls.del('boardPin');
   toast('Signed out');
-  location.hash = '#/';
+  location.hash = '#';
   route();
 }
 
@@ -318,22 +331,23 @@ function signOut() {
 async function route() {
   // Shared links arrive as /e/<id>; show them through the normal router.
   const share = location.pathname.match(/^\/e\/(\w+)$/);
-  if (share) { history.replaceState(null, '', `/#/event/${share[1]}`); }
-  const hash = location.hash || '#/';
+  if (share) { history.replaceState(null, '', `/#event-${share[1]}`); }
+  const hash = location.hash || '#';
+  const board = /^#(board|new-event|edit-)/.test(hash);
   document.title = CLUB;
   $nav.replaceChildren(isBoard()
-    ? h('div', { style: 'display:flex;gap:20px' }, h('a', { href: '#/board' }, 'Board'), h('button', { onclick: signOut }, 'Sign out'))
-    : h('a', { href: '#/board' }, 'Board'));
+    ? h('div', { style: 'display:flex;gap:20px' }, h('a', { href: '#board' }, 'Board'), h('button', { onclick: signOut }, 'Sign out'))
+    : h('a', { href: '#board' }, 'Board'));
   try {
     let m;
-    if ((m = hash.match(/^#\/event\/(\w+)/))) await renderEvent(m[1]);
-    else if (hash.startsWith('#/board') && !isBoard()) renderLogin();
-    else if (hash === '#/board/new') renderForm(null);
-    else if ((m = hash.match(/^#\/board\/edit\/(\w+)/))) renderForm(await api(`/events/${m[1]}`));
-    else if (hash.startsWith('#/board')) await renderBoard();
+    if ((m = hash.match(/^#event-(\w+)/))) await renderEvent(m[1]);
+    else if (board && !isBoard()) renderLogin();
+    else if (hash === '#new-event') renderForm(null);
+    else if ((m = hash.match(/^#edit-(\w+)/))) renderForm(await api(`/events/${m[1]}`));
+    else if (board) await renderBoard();
     else await renderHome();
   } catch (err) {
-    show(h('p', { class: 'empty' }, err.message), h('a', { class: 'btn ghost', href: '#/' }, 'All events'));
+    show(h('p', { class: 'empty' }, err.message), h('a', { class: 'btn ghost', href: '#' }, 'All events'));
   }
 }
 

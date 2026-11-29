@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e0e12" />
+  <title>Porsche Club preview</title>
+    <style>
+/* Minimal: white, black, greys, one red. */
+:root {
+  --white: #ffffff;
+  --black: #0e0e12;
+  --grey-1: #f2f2f2;   /* panels */
+  --grey-2: #e0e1e2;   /* lines */
+  --grey-3: #96989a;   /* quiet text */
+  --grey-4: #626669;   /* secondary text */
+  --red: #d5001c;      /* the only colour */
+  --red-dark: #a8001a;
+  --font: 'Helvetica Neue', Helvetica, Arial, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--white); color: var(--black);
+  font-family: var(--font); font-size: 16px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+
+/* ---------- header ---------- */
+header {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  height: 64px; padding: 0 max(20px, calc((100vw - 880px) / 2));
+  background: var(--black); color: var(--white);
+}
+.brand {
+  text-decoration: none; font-weight: 700; font-size: 15px;
+  letter-spacing: .32em; text-transform: uppercase; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+nav a, nav button {
+  background: none; border: 0; color: var(--white); font: inherit; font-size: 13px;
+  letter-spacing: .14em; text-transform: uppercase; text-decoration: none; cursor: pointer; padding: 8px 0;
+  opacity: .75;
+}
+nav a:hover, nav button:hover { opacity: 1; }
+header::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px; background: var(--red);
+}
+
+main { max-width: 880px; margin: 0 auto; padding: 40px 20px 80px; }
+
+/* ---------- type ---------- */
+h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1.1; font-weight: 700; letter-spacing: -.01em; margin: 0 0 12px; }
+h2 {
+  font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--grey-4); margin: 48px 0 16px;
+}
+h2:first-child { margin-top: 0; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--red); margin: 0 0 12px; }
+.muted { color: var(--grey-4); }
+.small { font-size: 13px; }
+.description { white-space: pre-wrap; font-size: 17px; max-width: 64ch; }
+
+/* ---------- event list ---------- */
+.list { border-top: 1px solid var(--grey-2); }
+.row {
+  display: grid; grid-template-columns: 64px 1fr auto; gap: 20px; align-items: center;
+  padding: 22px 0; border-bottom: 1px solid var(--grey-2); text-decoration: none;
+}
+.row:hover .row-title { color: var(--red); }
+.date { text-align: center; line-height: 1; }
+.date b { display: block; font-size: 30px; font-weight: 700; }
+.date span { display: block; margin-top: 6px; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--grey-4); }
+.row-title { font-size: 19px; font-weight: 700; margin: 0 0 4px; transition: color .15s; }
+.row-meta { font-size: 14px; color: var(--grey-4); margin: 0; }
+.count { font-size: 13px; color: var(--grey-4); white-space: nowrap; }
+.count b { color: var(--black); }
+.past .row { opacity: .55; }
+.empty { padding: 48px 0; color: var(--grey-4); border-top: 1px solid var(--grey-2); }
+
+/* ---------- event page ---------- */
+.facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 20px 0 32px; font-size: 15px; }
+.facts div span { display: block; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--grey-3); }
+.map { position: relative; aspect-ratio: 16 / 9; background: var(--grey-1); margin: 0 0 12px; }
+.map iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; filter: grayscale(.35); }
+.route { list-style: none; margin: 0 0 20px; padding: 0; }
+.route li { position: relative; padding: 0 0 18px 28px; }
+.route li::before {
+  content: ''; position: absolute; left: 4px; top: 7px; width: 9px; height: 9px;
+  border: 2px solid var(--black); border-radius: 50%; background: var(--white);
+}
+.route li:first-child::before, .route li:last-child::before { background: var(--black); }
+.route li:last-child::before { background: var(--red); border-color: var(--red); }
+.route li:not(:last-child)::after {
+  content: ''; position: absolute; left: 9px; top: 20px; bottom: 2px; width: 1px; background: var(--grey-3);
+}
+.route li span { display: block; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--grey-3); }
+
+.people { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--grey-2); }
+.people li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--grey-2); }
+.people .car { color: var(--grey-4); font-size: 14px; }
+.people .you { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin-left: 8px; }
+
+/* ---------- forms & buttons ---------- */
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 22px; border: 1px solid var(--black); border-radius: 0;
+  background: var(--black); color: var(--white); font: inherit; font-size: 13px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; text-decoration: none; cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.btn:hover { background: var(--red); border-color: var(--red); }
+.btn.red { background: var(--red); border-color: var(--red); }
+.btn.red:hover { background: var(--red-dark); border-color: var(--red-dark); }
+.btn.ghost { background: transparent; color: var(--black); }
+.btn.ghost:hover { border-color: var(--red); color: var(--red); background: transparent; }
+.btn.link { border: 0; background: none; color: var(--grey-4); padding: 0; min-height: 0; }
+.btn.link:hover { color: var(--red); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+form { display: grid; gap: 18px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+label { display: grid; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--grey-4); }
+label small { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--grey-3); font-size: 13px; }
+input, textarea {
+  width: 100%; font: inherit; font-size: 16px; font-weight: 400; color: var(--black);
+  padding: 12px 14px; border: 1px solid var(--grey-2); border-radius: 0; background: var(--white);
+  letter-spacing: 0; text-transform: none;
+}
+textarea { min-height: 120px; resize: vertical; }
+input:focus, textarea:focus { outline: none; border-color: var(--black); box-shadow: inset 0 -2px 0 var(--red); }
+.panel { background: var(--grey-1); padding: 24px; }
+.panel form { gap: 14px; }
+.inline { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+
+#toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20;
+  background: var(--black); color: var(--white); padding: 14px 22px; font-size: 14px;
+  border-left: 3px solid var(--red); max-width: calc(100vw - 40px);
+}
+
+@media (max-width: 640px) {
+  main { padding-top: 28px; }
+  .brand { letter-spacing: .22em; font-size: 13px; }
+  .row { grid-template-columns: 52px 1fr; gap: 16px; }
+  .count { grid-column: 2; }
+  .grid2, .inline { grid-template-columns: 1fr; }
+}
+
+/* demo only */
+.demo-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; align-items: center;
+  margin-top: 3px; padding: 10px max(20px, calc((100vw - 880px) / 2)); background: var(--grey-1); font-size: 13px; color: var(--grey-4); }
+.demo-bar b { color: var(--black); }
+.demo-bar button { background: none; border: 0; padding: 6px 0; font: inherit; font-size: 13px; color: var(--black); text-decoration: underline; cursor: pointer; }
+.demo-bar button:hover { color: var(--red); }
+.demo-map svg { position: absolute; inset: 0 0 34px; width: 100%; height: calc(100% - 34px); }
+.demo-map p { position: absolute; left: 16px; right: 16px; bottom: 10px; margin: 0; font-size: 13px; color: var(--grey-4); }
+</style>
+</head>
+<body>
+  <header>
+    <a href="#/" class="brand">Porsche Club</a>
+    <nav id="nav"></nav>
+  </header>
+  <main id="app"></main>
+  <div id="toast" hidden></div>
+  <script>window.CLUB_NAME = document.querySelector('.brand').textContent;</script>
+  <script>
+
+const __mods = {};
+const require = (name) => __mods[name.replace(/^.*\//, '').replace(/\.js$/, '')];
+{ const module = { exports: {} }; // Pure helpers for events: cleaning input, who's going, and building map links.
+
+const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+function cleanName(s) {
+  return clean(s, 40);
+}
+
+function cleanCar(s) {
+  return clean(s, 60);
+}
+
+// Description keeps line breaks (paragraphs), but trims each line.
+function cleanDescription(s) {
+  return String(s ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((l) => l.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 4000);
+}
+
+// Stops along the route: an array or one per line. Up to 8.
+function cleanStops(v) {
+  const list = Array.isArray(v) ? v : String(v ?? '').split('\n');
+  return list.map((s) => clean(s, 120)).filter(Boolean).slice(0, 8);
+}
+
+// Optional link to a route made elsewhere (Google Maps, Calimoto, Kurviger...). Must be https. '' clears it.
+function cleanLink(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' ? u.toString().slice(0, 500) : null;
+  } catch {
+    return null;
+  }
+}
+
+// 0 means no limit.
+function cleanCapacity(v) {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? Math.min(Math.max(n, 0), 500) : 0;
+}
+
+const isPast = (event, now = new Date()) => new Date(event.end || event.start) < now;
+// RSVPs close when the event starts.
+const isClosed = (event, now = new Date()) => new Date(event.start) <= now;
+
+function going(event) {
+  return event.capacity ? event.attendees.slice(0, event.capacity) : event.attendees.slice();
+}
+
+function waitingList(event) {
+  return event.capacity ? event.attendees.slice(event.capacity) : [];
+}
+
+// Every place on the route, in order: meeting point, stops, destination.
+function routePoints(event) {
+  return [event.meetingPoint, ...(event.stops || []), event.destination].filter(Boolean);
+}
+
+module.exports = {
+  cleanName, cleanCar, cleanDescription, cleanStops, cleanLink, cleanCapacity,
+  isPast, isClosed, going, waitingList, routePoints,
+};
+
+__mods['logic'] = module.exports; }
+{ const module = { exports: {} }; // Event rules shared by the server and the demo page:
+// what the browser sees, and how edits from the board are checked.
+const logic = require('./logic');
+
+// What the browser sees: never includes RSVP tokens.
+function publicEvent(e, now = new Date()) {
+  const strip = (a) => ({ id: a.id, name: a.name, car: a.car || '', joinedAt: a.joinedAt });
+  return {
+    id: e.id,
+    title: e.title,
+    start: e.start,
+    end: e.end || null,
+    meetingPoint: e.meetingPoint,
+    destination: e.destination,
+    stops: e.stops || [],
+    routeLink: e.routeLink || '',
+    description: e.description,
+    capacity: e.capacity,
+    postedBy: e.postedBy || '',
+    past: logic.isPast(e, now),
+    closed: logic.isClosed(e, now),
+    going: logic.going(e).map(strip),
+    waitingList: logic.waitingList(e).map(strip),
+  };
+}
+
+// Applies the editable fields from a request body. Returns an error message, or null.
+function applyFields(e, body, creating) {
+  const has = (k) => creating || body[k] !== undefined;
+  if (has('title')) {
+    const title = String(body.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!title) return 'Give the event a title';
+    e.title = title;
+  }
+  if (has('start')) {
+    const start = new Date(body.start);
+    if (isNaN(start)) return 'Valid start date and time required';
+    e.start = start.toISOString();
+  }
+  if (has('end')) {
+    if (!body.end) e.end = null;
+    else {
+      const end = new Date(body.end);
+      if (isNaN(end)) return 'Invalid finish time';
+      e.end = end.toISOString();
+    }
+  }
+  if (e.end && new Date(e.end) < new Date(e.start)) return 'Finish must be after the start';
+  if (has('meetingPoint')) e.meetingPoint = String(body.meetingPoint ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (has('destination')) e.destination = String(body.destination ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (has('stops')) e.stops = logic.cleanStops(body.stops);
+  if (has('routeLink')) {
+    const link = logic.cleanLink(body.routeLink);
+    if (link === null) return 'Route link must start with https://';
+    e.routeLink = link;
+  }
+  if (has('description')) e.description = logic.cleanDescription(body.description);
+  if (has('capacity')) e.capacity = logic.cleanCapacity(body.capacity);
+  if (has('postedBy')) e.postedBy = logic.cleanName(body.postedBy);
+  if (!e.meetingPoint && !e.destination) return 'Add a meeting point or a destination';
+  return null;
+}
+
+module.exports = { publicEvent, applyFields };
+
+__mods['events'] = module.exports; }
+
+
+// ---------- demo backend (this browser only) ----------
+const DEMO_KEY = 'porsche-club-demo-v1';
+const DEMO_PIN = '1234';
+const { publicEvent, applyFields } = require('events');
+const L = require('logic');
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+function demoSeed() {
+  const at = (days, hour, min = 0) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, min, 0, 0); return d.toISOString(); };
+  const sun = ((7 - new Date().getDay()) % 7 || 7) + 7; // the Sunday after next
+  const people = (list) => list.map(([name, car], i) => ({ id: newId(), name, car, token: newId(), joinedAt: at(-3, 9 + i) }));
+  return { events: [
+    { id: newId(), title: 'Sunday Breakfast Run', start: at(sun, 8), end: at(sun, 13), meetingPoint: 'Goodwood Motor Circuit, Chichester',
+      stops: ['Midhurst', 'Petworth'], destination: 'Brooklands Museum, Weybridge', routeLink: '', capacity: 20, postedBy: 'Sam Turner',
+      description: 'Meet from 7:30 for coffee in the paddock car park. Briefing at 7:50, wheels rolling at 8.\n\nA relaxed pace through the South Downs on the A286 and A283. We regroup in Midhurst and Petworth, so nobody gets left behind at lights.\n\nBreakfast is booked at Brooklands for 10:30. Museum entry is half price for club members.',
+      attendees: people([['Ann Price', '911 Carrera S · Guards Red'], ['Ben Hall', 'Cayman GT4'], ['Cal Ross', '356 Speedster'], ['Dee Moss', 'Taycan 4S'], ['Ed Lowe', '911 Targa 4 · Chalk']]) },
+    { id: newId(), title: 'Silverstone Track Evening', start: at(19, 17), end: at(19, 21), meetingPoint: '', stops: [], destination: 'Silverstone Circuit, Towcester',
+      routeLink: '', capacity: 8, postedBy: 'Sam Turner',
+      description: 'Open pit lane on the National circuit. Helmets required, noise limit 102 dB.\n\nPlaces are capped by the circuit, so join the waiting list if it is full.',
+      attendees: people([['Ann Price', '911 GT3 RS'], ['Ben Hall', 'Cayman GT4'], ['Finn Shaw', '911 GT3 Touring'], ['Gus Kerr', '718 Spyder'], ['Hal Webb', '911 Turbo S'], ['Ivy Ford', 'Cayman GTS 4.0'], ['Jo Lamb', '944 Turbo'], ['Kit Rowe', '911 Carrera T'], ['Lou Park', 'Boxster S'], ['Max Hope', '911 GT3']]) },
+    { id: newId(), title: 'Christmas Dinner', start: at(26, 19, 30), end: null, meetingPoint: '', stops: [], destination: 'The Bell, Ticehurst',
+      routeLink: '', capacity: 40, postedBy: 'Priya Shah',
+      description: 'Three courses, a quiz and the awards for car of the year. Partners welcome.\n\nRooms are held at The Bell until the 1st if you want to stay over.',
+      attendees: people([['Priya Shah', 'Macan GTS'], ['Sam Turner', '911 Carrera 4S'], ['Dee Moss', 'Taycan 4S']]) },
+    { id: newId(), title: 'Autumn Colours Drive', start: at(-21, 9), end: at(-21, 15), meetingPoint: 'Box Hill, Dorking', stops: ['Leith Hill'],
+      destination: 'The Hurtwood Inn, Peaslake', routeLink: '', capacity: 0, postedBy: 'Priya Shah', description: 'Lanes through the Surrey Hills, then lunch.',
+      attendees: people([['Ann Price', '911 Carrera S'], ['Cal Ross', '356 Speedster'], ['Jo Lamb', '944 Turbo']]) },
+  ] };
+}
+
+let demoData;
+try { demoData = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch {}
+if (!demoData || !Array.isArray(demoData.events)) demoData = demoSeed();
+const demoSave = () => { try { localStorage.setItem(DEMO_KEY, JSON.stringify(demoData)); } catch {} };
+demoSave();
+
+function demoApi(pathname, method, headers, body) {
+  const board = String(headers['X-Board-Pin'] || '') === DEMO_PIN;
+  const parts = pathname.split('/').filter(Boolean);
+  const events = demoData.events;
+  if (parts[1] === 'board' && parts[2] === 'check') return board ? [200, { ok: true }] : [401, { error: 'Wrong PIN' }];
+  if (parts[1] !== 'events') return [404, { error: 'Not found' }];
+  if (parts.length === 2 && method === 'GET') return [200, events.slice().sort((a, b) => new Date(a.start) - new Date(b.start)).map((e) => publicEvent(e))];
+  if (parts.length === 2 && method === 'POST') {
+    if (!board) return [401, { error: 'Board PIN required' }];
+    const e = { id: newId(), attendees: [], createdAt: new Date().toISOString() };
+    const err = applyFields(e, body, true);
+    if (err) return [400, { error: err }];
+    events.push(e); demoSave();
+    return [201, publicEvent(e)];
+  }
+  const e = events.find((x) => x.id === parts[2]);
+  if (!e) return [404, { error: 'Event not found' }];
+  const action = parts[3];
+  if (!action && method === 'GET') return [200, publicEvent(e)];
+  if (!action && method === 'PATCH') {
+    if (!board) return [401, { error: 'Board PIN required' }];
+    const draft = { ...e };
+    const err = applyFields(draft, body, false);
+    if (err) return [400, { error: err }];
+    Object.assign(e, draft); demoSave();
+    return [200, publicEvent(e)];
+  }
+  if (!action && method === 'DELETE') {
+    if (!board) return [401, { error: 'Board PIN required' }];
+    demoData.events = events.filter((x) => x.id !== e.id); demoSave();
+    return [200, { ok: true }];
+  }
+  if (action === 'rsvp') {
+    if (L.isClosed(e)) return [409, { error: 'This event has started. RSVPs are closed.' }];
+    const name = L.cleanName(body.name);
+    if (!name) return [400, { error: 'Please enter your name' }];
+    if (e.attendees.some((a) => a.name.toLowerCase() === name.toLowerCase())) return [409, { error: '"' + name + '" is already going' }];
+    const a = { id: newId(), name, car: L.cleanCar(body.car), token: newId(), joinedAt: new Date().toISOString() };
+    e.attendees.push(a); demoSave();
+    const pos = e.attendees.length;
+    return [201, { attendeeId: a.id, token: a.token, status: !e.capacity || pos <= e.capacity ? 'going' : 'waiting', event: publicEvent(e) }];
+  }
+  if (action === 'cancel') {
+    const a = e.attendees.find((x) => x.id === body.attendeeId);
+    if (!a) return [404, { error: 'Not on the list' }];
+    if (!board && a.token !== body.token) return [403, { error: 'You can only remove yourself' }];
+    e.attendees = e.attendees.filter((x) => x.id !== a.id); demoSave();
+    return [200, publicEvent(e)];
+  }
+  return [404, { error: 'Not found' }];
+}
+
+window.fetch = async (url, init = {}) => {
+  let body = {};
+  try { body = init.body ? JSON.parse(init.body) : {}; } catch {}
+  const [status, out] = demoApi(String(url), init.method || 'GET', init.headers || {}, body);
+  return new Response(JSON.stringify(out), { status, headers: { 'Content-Type': 'application/json' } });
+};
+
+// Porsche club events: members browse drives and RSVP; board members post and edit them.
+const $app = document.getElementById('app');
+const $nav = document.getElementById('nav');
+const CLUB = window.CLUB_NAME || 'Porsche Club';
+
+// ---------- small helpers ----------
+
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === false || v == null) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+
+// Puts nodes on the page, skipping empty slots (null/false) at any depth.
+const show = (...nodes) => $app.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
+
+// Saved on this device. Falls back to memory where the browser refuses storage.
+const memory = {};
+const ls = {
+  get(k) { try { return localStorage.getItem(k); } catch { return memory[k] ?? null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { memory[k] = v; } },
+  del(k) { try { localStorage.removeItem(k); } catch { delete memory[k]; } },
+};
+
+const pin = () => ls.get('boardPin') || '';
+const isBoard = () => Boolean(pin());
+
+async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch('/api' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(isBoard() ? { 'X-Board-Pin': pin() } : {}) },
+    body: body && JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && isBoard()) { ls.del('boardPin'); }
+  if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  return data;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 3000);
+}
+
+const fmt = (iso, opts) => new Date(iso).toLocaleString('en-GB', opts);
+const fmtDate = (iso) => fmt(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fmtTime = (iso) => fmt(iso, { hour: '2-digit', minute: '2-digit' });
+
+function toLocalInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// My RSVPs, remembered on this device so I can cancel my own.
+const mine = () => JSON.parse(ls.get('rsvps') || '{}');
+function remember(eventId, rsvp) {
+  const all = mine();
+  if (rsvp) all[eventId] = rsvp; else delete all[eventId];
+  ls.set('rsvps', JSON.stringify(all));
+}
+
+// ---------- maps ----------
+
+const points = (e) => [e.meetingPoint, ...e.stops, e.destination].filter(Boolean);
+
+function mapEmbed(e) {
+  const p = points(e);
+  if (p.length === 1) return `https://maps.google.com/maps?q=${encodeURIComponent(p[0])}&z=13&output=embed`;
+  const [from, ...rest] = p;
+  return `https://maps.google.com/maps?saddr=${encodeURIComponent(from)}&daddr=${rest.map(encodeURIComponent).join('+to:')}&output=embed`;
+}
+
+function directionsUrl(e) {
+  const p = points(e);
+  const u = new URL('https://www.google.com/maps/dir/');
+  u.searchParams.set('api', '1');
+  u.searchParams.set('travelmode', 'driving');
+  if (p.length === 1) { u.searchParams.set('destination', p[0]); return u.toString(); }
+  u.searchParams.set('origin', p[0]);
+  u.searchParams.set('destination', p[p.length - 1]);
+  if (p.length > 2) u.searchParams.set('waypoints', p.slice(1, -1).join('|'));
+  return u.toString();
+}
+
+function mapView(e) {
+  return h('div', { class: 'map' }, h('iframe', { src: mapEmbed(e), loading: 'lazy', referrerpolicy: 'no-referrer-when-downgrade', title: 'Route map' }));
+}
+
+// ---------- sharing & calendar ----------
+
+const eventUrl = (e) => `${location.origin}/e/${e.id}`;
+
+function shareText(e) {
+  const route = points(e).join(' → ');
+  return `${e.title}\n${fmtDate(e.start)}, ${fmtTime(e.start)}\n${route}\n\nRSVP: ${eventUrl(e)}`;
+}
+
+function downloadIcs(e) {
+  const stamp = (iso) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const esc = (s) => String(s).replace(/[\\,;]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+  const end = e.end || new Date(new Date(e.start).getTime() + 3 * 3600e3).toISOString();
+  const ics = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${esc(CLUB)}//Events//EN`, 'BEGIN:VEVENT',
+    `UID:${e.id}@${location.host}`, `DTSTAMP:${stamp(new Date().toISOString())}`,
+    `DTSTART:${stamp(e.start)}`, `DTEND:${stamp(end)}`,
+    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc(e.meetingPoint || e.destination)}`,
+    `DESCRIPTION:${esc(`${points(e).join(' → ')}\n\n${e.description}\n\n${eventUrl(e)}`)}`,
+    'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n');
+  const a = h('a', { href: URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), download: `${e.title}.ics` });
+  a.click();
+}
+
+// ---------- views ----------
+
+function dateBlock(iso) {
+  return h('div', { class: 'date' }, h('b', {}, fmt(iso, { day: 'numeric' })), h('span', {}, fmt(iso, { month: 'short' })));
+}
+
+function eventRow(e, base) {
+  const where = [e.meetingPoint, e.destination].filter(Boolean).join(' → ');
+  const count = e.capacity ? [h('b', {}, e.going.length), ` / ${e.capacity}`] : [h('b', {}, e.going.length), ' going'];
+  return h('a', { class: 'row', href: `${base}${e.id}` },
+    dateBlock(e.start),
+    h('div', {},
+      h('p', { class: 'row-title' }, e.title),
+      h('p', { class: 'row-meta' }, `${fmt(e.start, { weekday: 'short' })} ${fmtTime(e.start)}${where ? ' · ' + where : ''}`)),
+    h('div', { class: 'count' }, ...count));
+}
+
+function eventList(events, base) {
+  const upcoming = events.filter((e) => !e.past);
+  const past = events.filter((e) => e.past).reverse();
+  return [
+    h('h2', {}, 'Upcoming'),
+    upcoming.length ? h('div', { class: 'list' }, upcoming.map((e) => eventRow(e, base)))
+      : h('p', { class: 'empty' }, 'No events planned yet. Check back soon.'),
+    past.length ? [h('h2', {}, 'Past'), h('div', { class: 'list past' }, past.slice(0, 12).map((e) => eventRow(e, base)))] : null,
+  ];
+}
+
+async function renderHome() {
+  const events = await api('/events');
+  show(eventList(events, '#event-'));
+}
+
+async function renderEvent(id) {
+  const e = await api(`/events/${id}`);
+  document.title = `${e.title} · ${CLUB}`;
+  const my = mine()[e.id];
+  const meOnList = my && [...e.going, ...e.waitingList].some((a) => a.id === my.attendeeId);
+  if (my && !meOnList) remember(e.id, null);
+
+  const facts = h('div', { class: 'facts' },
+    h('div', {}, h('span', {}, 'Date'), fmtDate(e.start)),
+    h('div', {}, h('span', {}, 'Time'), fmtTime(e.start) + (e.end ? ` – ${fmtTime(e.end)}` : '')),
+    e.capacity ? h('div', {}, h('span', {}, 'Places'), `${Math.max(e.capacity - e.going.length, 0)} of ${e.capacity} left`) : null,
+    e.postedBy ? h('div', {}, h('span', {}, 'Organised by'), e.postedBy) : null);
+
+  const p = points(e);
+  const labels = p.map((_, i) => (i === 0 && e.meetingPoint ? 'Meet' : i === p.length - 1 && e.destination ? 'Finish' : 'Stop'));
+  const routeSection = [
+    h('h2', {}, 'Route'),
+    mapView(e),
+    h('ol', { class: 'route' }, p.map((pt, i) => h('li', {}, h('span', {}, labels[i]), pt))),
+    h('div', { class: 'actions' },
+      h('a', { class: 'btn', href: directionsUrl(e), target: '_blank', rel: 'noopener' }, 'Open in Google Maps'),
+      e.routeLink ? h('a', { class: 'btn ghost', href: e.routeLink, target: '_blank', rel: 'noopener' }, 'Full route') : null),
+  ];
+
+  const list = (people) => h('ul', { class: 'people' }, people.map((a) =>
+    h('li', {},
+      h('div', {}, a.name, my && a.id === my.attendeeId ? h('span', { class: 'you' }, 'You') : null),
+      h('span', { class: 'car' }, a.car))));
+
+  let rsvp;
+  if (meOnList) {
+    rsvp = h('div', { class: 'actions' },
+      h('p', { class: 'muted', style: 'margin:0;align-self:center;flex:1' },
+        e.waitingList.some((a) => a.id === my.attendeeId) ? "You're on the waiting list." : "You're going."),
+      e.closed ? null : h('button', { class: 'btn ghost', onclick: async () => {
+        try { await api(`/events/${e.id}/cancel`, { method: 'POST', body: my }); remember(e.id, null); toast('RSVP cancelled'); route(); }
+        catch (err) { toast(err.message); }
+      } }, "Can't make it"));
+  } else if (!e.closed) {
+    const full = e.capacity && e.going.length >= e.capacity;
+    rsvp = h('div', { class: 'panel' }, h('form', { onsubmit: async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const body = { name: f.get('name'), car: f.get('car') };
+      try {
+        const res = await api(`/events/${e.id}/rsvp`, { method: 'POST', body });
+        remember(e.id, { attendeeId: res.attendeeId, token: res.token });
+        ls.set('me', JSON.stringify(body));
+        toast(res.status === 'going' ? "You're going" : "You're on the waiting list");
+        route();
+      } catch (err) { toast(err.message); }
+    } },
+      h('div', { class: 'inline' },
+        h('label', {}, 'Name', h('input', { name: 'name', required: true, maxlength: 40, autocomplete: 'name' })),
+        h('label', {}, 'Car', h('input', { name: 'car', maxlength: 60, placeholder: 'e.g. 911 Carrera S, Guards Red' })),
+        h('button', { class: 'btn red', type: 'submit' }, full ? 'Join waiting list' : "I'm going"))));
+    const me = JSON.parse(ls.get('me') || '{}');
+    rsvp.querySelector('[name=name]').value = me.name || '';
+    rsvp.querySelector('[name=car]').value = me.car || '';
+  }
+
+  show(
+    h('p', { class: 'eyebrow' }, e.past ? 'Past event' : e.closed ? 'Under way' : fmt(e.start, { weekday: 'long' })),
+    h('h1', {}, e.title),
+    facts,
+    e.description ? h('p', { class: 'description' }, e.description) : null,
+    ...routeSection,
+    h('h2', {}, `Going · ${e.going.length}${e.capacity ? ' / ' + e.capacity : ''}`),
+    rsvp,
+    e.going.length ? list(e.going) : h('p', { class: 'muted' }, 'Nobody yet. Be the first.'),
+    e.waitingList.length ? [h('h2', {}, `Waiting list · ${e.waitingList.length}`), list(e.waitingList)] : null,
+    h('div', { class: 'actions', style: 'margin-top:40px' },
+      h('a', { class: 'btn ghost', href: 'https://wa.me/?text=' + encodeURIComponent(shareText(e)), target: '_blank', rel: 'noopener' }, 'Share on WhatsApp'),
+      h('button', { class: 'btn ghost', onclick: () => downloadIcs(e) }, 'Add to calendar'),
+      isBoard() ? h('a', { class: 'btn ghost', href: `#edit-${e.id}` }, 'Edit') : null),
+  );
+}
+
+// ---------- board ----------
+
+function renderLogin() {
+  show(
+    h('p', { class: 'eyebrow' }, 'Board'),
+    h('h1', {}, 'Sign in'),
+    h('p', { class: 'muted' }, 'Board members can post and edit events.'),
+    h('form', { style: 'max-width:360px;margin-top:24px', onsubmit: async (ev) => {
+      ev.preventDefault();
+      const value = new FormData(ev.target).get('pin');
+      const res = await fetch('/api/board/check', { method: 'POST', headers: { 'X-Board-Pin': value } });
+      if (!res.ok) return toast('Wrong PIN');
+      ls.set('boardPin', value);
+      route();
+    } },
+      h('label', {}, 'Board PIN', h('input', { name: 'pin', type: 'password', required: true, autocomplete: 'current-password' })),
+      h('button', { class: 'btn', type: 'submit' }, 'Sign in')));
+}
+
+async function renderBoard() {
+  const events = await api('/events');
+  show(
+    h('p', { class: 'eyebrow' }, 'Board'),
+    h('h1', {}, 'Events'),
+    h('div', { class: 'actions' }, h('a', { class: 'btn red', href: '#new-event' }, 'New event')),
+    eventList(events, '#event-'));
+}
+
+function renderForm(e) {
+  const creating = !e;
+  e = e || { title: '', start: '', end: '', meetingPoint: '', destination: '', stops: [], routeLink: '', description: '', capacity: 0, postedBy: ls.get('boardName') || '' };
+  const field = (label, input, hint) => h('label', {}, label, hint ? h('small', {}, hint) : null, input);
+  const input = (name, attrs = {}) => {
+    const el = h('input', { name, ...attrs });
+    el.value = attrs.type === 'datetime-local' ? toLocalInput(e[name]) : e[name] ?? '';
+    return el;
+  };
+  const stops = h('textarea', { name: 'stops', rows: 3, style: 'min-height:84px' });
+  stops.value = e.stops.join('\n');
+  const desc = h('textarea', { name: 'description', rows: 8 });
+  desc.value = e.description;
+
+  show(
+    h('p', { class: 'eyebrow' }, 'Board'),
+    h('h1', {}, creating ? 'New event' : 'Edit event'),
+    h('form', { style: 'margin-top:28px', onsubmit: async (ev) => {
+      ev.preventDefault();
+      const f = Object.fromEntries(new FormData(ev.target));
+      const body = {
+        ...f,
+        start: f.start ? new Date(f.start).toISOString() : '',
+        end: f.end ? new Date(f.end).toISOString() : '',
+        stops: f.stops.split('\n'),
+      };
+      try {
+        const saved = await api(creating ? '/events' : `/events/${e.id}`, { method: creating ? 'POST' : 'PATCH', body });
+        ls.set('boardName', f.postedBy || '');
+        toast(creating ? 'Event posted' : 'Saved');
+        location.hash = `#event-${saved.id}`;
+      } catch (err) { toast(err.message); }
+    } },
+      field('Title', input('title', { required: true, maxlength: 80, placeholder: 'e.g. Sunday Breakfast Run' })),
+      h('div', { class: 'grid2' },
+        field('Start', input('start', { type: 'datetime-local', required: true })),
+        field('Finish · optional', input('end', { type: 'datetime-local' }))),
+      h('div', { class: 'grid2' },
+        field('Meeting point', input('meetingPoint', { maxlength: 120, placeholder: 'Place name, address or postcode' })),
+        field('Destination', input('destination', { maxlength: 120, placeholder: 'Where the drive ends' }))),
+      field('Stops along the way', stops, 'One per line, in order. Up to 8.'),
+      field('Route link', input('routeLink', { type: 'url', maxlength: 500, placeholder: 'https://' }), 'Optional. A route from Google Maps, Calimoto, Kurviger etc. to follow exactly.'),
+      field('Description', desc, 'Plan for the day, pace, food stops, dress code...'),
+      h('div', { class: 'grid2' },
+        field('Places', input('capacity', { type: 'number', min: 0, max: 500 }), '0 = no limit'),
+        field('Organised by', input('postedBy', { maxlength: 40 }), 'Your name')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn red', type: 'submit' }, creating ? 'Post event' : 'Save'),
+        h('a', { class: 'btn ghost', href: creating ? '#board' : `#event-${e.id}` }, 'Cancel'),
+        creating ? null : h('button', { class: 'btn link', type: 'button', style: 'margin-left:auto', onclick: async (ev) => {
+          const b = ev.currentTarget;
+          if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; b.style.color = 'var(--red)'; return; }
+          try { await api(`/events/${e.id}`, { method: 'DELETE' }); toast('Deleted'); location.hash = '#board'; }
+          catch (err) { toast(err.message); }
+        } }, 'Delete event'))));
+}
+
+function signOut() {
+  ls.del('boardPin');
+  toast('Signed out');
+  location.hash = '#';
+  route();
+}
+
+// ---------- router ----------
+
+async function route() {
+  // Shared links arrive as /e/<id>; show them through the normal router.
+  const share = location.pathname.match(/^\/e\/(\w+)$/);
+  if (share) { history.replaceState(null, '', `/#event-${share[1]}`); }
+  const hash = location.hash || '#';
+  const board = /^#(board|new-event|edit-)/.test(hash);
+  document.title = CLUB;
+  $nav.replaceChildren(isBoard()
+    ? h('div', { style: 'display:flex;gap:20px' }, h('a', { href: '#board' }, 'Board'), h('button', { onclick: signOut }, 'Sign out'))
+    : h('a', { href: '#board' }, 'Board'));
+  try {
+    let m;
+    if ((m = hash.match(/^#event-(\w+)/))) await renderEvent(m[1]);
+    else if (board && !isBoard()) renderLogin();
+    else if (hash === '#new-event') renderForm(null);
+    else if ((m = hash.match(/^#edit-(\w+)/))) renderForm(await api(`/events/${m[1]}`));
+    else if (board) await renderBoard();
+    else await renderHome();
+  } catch (err) {
+    show(h('p', { class: 'empty' }, err.message), h('a', { class: 'btn ghost', href: '#' }, 'All events'));
+  }
+}
+
+window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+
+
+// ---------- demo-only views ----------
+// Google's map can't load inside the preview, so draw the route as a simple line.
+mapView = function (e) {
+  const p = points(e);
+  const W = 800, H = 300, n = p.length;
+  const xy = p.map((_, i) => [n === 1 ? W / 2 : 90 + (i * (W - 180)) / (n - 1), n === 1 ? H / 2 : (i % 2 ? 95 : 205)]);
+  let d = 'M' + xy[0].join(' ');
+  for (let i = 1; i < n; i++) { const [x0, y0] = xy[i - 1], [x1, y1] = xy[i], mx = (x0 + x1) / 2; d += ' C' + mx + ' ' + y0 + ' ' + mx + ' ' + y1 + ' ' + x1 + ' ' + y1; }
+  const dots = xy.map(([x, y], i) => {
+    const last = i === n - 1 && e.destination, first = i === 0 && e.meetingPoint && n > 1;
+    return '<circle cx="' + x + '" cy="' + y + '" r="' + (first || last ? 11 : 8) + '" fill="' + (last ? '#d5001c' : first ? '#0e0e12' : '#fff') + '" stroke="' + (last ? '#d5001c' : '#0e0e12') + '" stroke-width="3"/>';
+  }).join('');
+  const box = h('div', { class: 'map demo-map' });
+  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" aria-label="Route sketch">'
+    + '<path d="' + d + '" fill="none" stroke="#c9cacc" stroke-width="18" stroke-linecap="round"/>'
+    + '<path d="' + d + '" fill="none" stroke="#0e0e12" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 0"/>' + dots + '</svg>'
+    + '<p>Route sketch for the preview. The live site shows the Google map here.</p>';
+  return box;
+};
+downloadIcs = function () { toast('Calendar files download on the live site.'); };
+
+const bar = h('div', { class: 'demo-bar' },
+  h('span', {}, 'Preview with sample events. Changes stay in your browser. Board PIN: ', h('b', {}, DEMO_PIN)),
+  h('button', { type: 'button', onclick: () => {
+    demoData = demoSeed(); demoSave();
+    ['boardPin', 'rsvps', 'me', 'boardName'].forEach((k) => ls.del(k));
+    location.hash = '#'; route(); toast('Preview reset');
+  } }, 'Reset'));
+document.querySelector('header').after(bar);
+route();
+</script>
+</body>
+</html>
