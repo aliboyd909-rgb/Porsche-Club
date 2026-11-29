@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { createStore } = require('./lib/store');
 const logic = require('./lib/logic');
 const { publicEvent, applyFields } = require('./lib/events');
+const { planRoute } = require('./lib/route');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOARD_PIN = process.env.BOARD_PIN || 'changeme';
@@ -49,6 +50,15 @@ function isBoard(req) {
   const a = Buffer.from(pin);
   const b = Buffer.from(BOARD_PIN);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// Looks up the driving route when the places on it change (or it was never found).
+async function refreshRoute(event, before) {
+  const places = logic.routePoints(event);
+  if (event.route && JSON.stringify(places) === JSON.stringify(before)) return '';
+  const { route, warning } = await planRoute(places);
+  event.route = route;
+  return warning;
 }
 
 function sortedEvents() {
@@ -132,9 +142,10 @@ async function handleApi(req, res) {
     const event = { id: id(), attendees: [], createdAt: new Date().toISOString() };
     const err = applyFields(event, body, true);
     if (err) return send(res, 400, { error: err });
+    const routeWarning = await refreshRoute(event, null);
     store.events.push(event);
     await store.save();
-    return send(res, 201, publicEvent(event));
+    return send(res, 201, { ...publicEvent(event), routeWarning });
   }
 
   const event = store.findEvent(parts[2]);
@@ -150,9 +161,10 @@ async function handleApi(req, res) {
     const draft = { ...event };
     const err = applyFields(draft, body, false);
     if (err) return send(res, 400, { error: err });
+    const routeWarning = await refreshRoute(draft, logic.routePoints(event));
     Object.assign(event, draft);
     await store.save();
-    return send(res, 200, publicEvent(event));
+    return send(res, 200, { ...publicEvent(event), routeWarning });
   }
 
   // DELETE /api/events/:id (board)

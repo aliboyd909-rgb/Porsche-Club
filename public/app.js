@@ -82,20 +82,52 @@ function mapEmbed(e) {
   return `https://maps.google.com/maps?saddr=${encodeURIComponent(from)}&daddr=${rest.map(encodeURIComponent).join('+to:')}&output=embed`;
 }
 
+// Google Maps directions with every stop filled in: /maps/dir/Start/Stop/Stop/Finish.
+// This form keeps the stops in the Google Maps app too, not just in the browser.
+// A single place gets directions to it from wherever you are.
 function directionsUrl(e) {
   const p = points(e);
-  const u = new URL('https://www.google.com/maps/dir/');
-  u.searchParams.set('api', '1');
-  u.searchParams.set('travelmode', 'driving');
-  if (p.length === 1) { u.searchParams.set('destination', p[0]); return u.toString(); }
-  u.searchParams.set('origin', p[0]);
-  u.searchParams.set('destination', p[p.length - 1]);
-  if (p.length > 2) u.searchParams.set('waypoints', p.slice(1, -1).join('|'));
-  return u.toString();
+  const parts = p.length === 1 ? ['', p[0]] : p;
+  return 'https://www.google.com/maps/dir/' + parts.map(encodeURIComponent).join('/');
 }
 
+const miles = (m) => (m / 1609.344 < 10 ? (m / 1609.344).toFixed(1) : Math.round(m / 1609.344)) + ' mi';
+function driveTime(s) {
+  const mins = Math.max(1, Math.round(s / 60));
+  return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}`;
+}
+
+// The real route (worked out by the server when the event was saved), on a plain grey map.
+// Falls back to Google's map if there's no saved route or the map library didn't load.
 function mapView(e) {
-  return h('div', { class: 'map' }, h('iframe', { src: mapEmbed(e), loading: 'lazy', referrerpolicy: 'no-referrer-when-downgrade', title: 'Route map' }));
+  if (!e.route || !window.L) {
+    return h('div', { class: 'map' }, h('iframe', { src: mapEmbed(e), loading: 'lazy', referrerpolicy: 'no-referrer-when-downgrade', title: 'Route map' }));
+  }
+  const box = h('div', { class: 'map', role: 'img', 'aria-label': 'Route map' });
+  requestAnimationFrame(() => {
+    if (!box.isConnected) return;
+    const map = L.map(box, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19, subdomains: 'abcd',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    }).addTo(map);
+    const { points: pts, line } = e.route;
+    if (line.length) {
+      L.polyline(line, { color: '#fff', weight: 9, opacity: 0.9 }).addTo(map);
+      L.polyline(line, { color: '#0e0e12', weight: 4 }).addTo(map);
+    }
+    pts.forEach((pt, i) => {
+      const finish = i === pts.length - 1 && e.destination;
+      const start = i === 0 && e.meetingPoint && pts.length > 1;
+      L.circleMarker([pt.lat, pt.lon], {
+        radius: start || finish ? 8 : 6, weight: 3, opacity: 1, fillOpacity: 1,
+        color: finish ? '#d5001c' : '#0e0e12', fillColor: finish ? '#d5001c' : start ? '#0e0e12' : '#fff',
+      }).bindTooltip(pt.name).addTo(map);
+    });
+    if (line.length) map.fitBounds(L.latLngBounds(line), { padding: [28, 28] });
+    else map.setView([pts[0].lat, pts[0].lon], 13);
+  });
+  return box;
 }
 
 // ---------- sharing & calendar ----------
@@ -167,6 +199,8 @@ async function renderEvent(id) {
     h('div', {}, h('span', {}, 'Date'), fmtDate(e.start)),
     h('div', {}, h('span', {}, 'Time'), fmtTime(e.start) + (e.end ? ` – ${fmtTime(e.end)}` : '')),
     e.capacity ? h('div', {}, h('span', {}, 'Places'), `${Math.max(e.capacity - e.going.length, 0)} of ${e.capacity} left`) : null,
+    e.route && e.route.distance ? h('div', {}, h('span', {}, 'Distance'), miles(e.route.distance)) : null,
+    e.route && e.route.duration ? h('div', {}, h('span', {}, 'Drive time'), driveTime(e.route.duration)) : null,
     e.postedBy ? h('div', {}, h('span', {}, 'Organised by'), e.postedBy) : null);
 
   const p = points(e);
@@ -288,12 +322,16 @@ function renderForm(e) {
         end: f.end ? new Date(f.end).toISOString() : '',
         stops: f.stops.split('\n'),
       };
+      const btn = ev.target.querySelector('button[type=submit]');
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Finding route…';
       try {
         const saved = await api(creating ? '/events' : `/events/${e.id}`, { method: creating ? 'POST' : 'PATCH', body });
         ls.set('boardName', f.postedBy || '');
-        toast(creating ? 'Event posted' : 'Saved');
+        toast(saved.routeWarning || (creating ? 'Event posted' : 'Saved'));
         location.hash = `#event-${saved.id}`;
-      } catch (err) { toast(err.message); }
+      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = label; }
     } },
       field('Title', input('title', { required: true, maxlength: 80, placeholder: 'e.g. Sunday Breakfast Run' })),
       h('div', { class: 'grid2' },

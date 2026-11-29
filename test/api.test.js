@@ -6,6 +6,7 @@ const path = require('path');
 
 process.env.DATA_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'club-')), 'db.json');
 process.env.BOARD_PIN = '1234';
+process.env.ROUTING = 'off'; // no network in tests; route planning has its own tests
 const { server, ready, store } = require('../server');
 
 let base;
