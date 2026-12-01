@@ -62,6 +62,12 @@ async function refreshRoute(event, before) {
   return warning;
 }
 
+// A start time that has already passed is almost always a slip (phones fill in "now").
+// Allow a few minutes' grace for an event being posted as it starts.
+function pastStart(iso) {
+  return new Date(iso) < Date.now() - 10 * 60e3 ? 'That start time has already passed. Check the date and time.' : null;
+}
+
 function sortedEvents() {
   return store.events.slice().sort((a, b) => new Date(a.start) - new Date(b.start));
 }
@@ -158,7 +164,7 @@ async function handleApi(req, res) {
   if (parts.length === 2 && method === 'POST') {
     if (!isBoard(req)) return send(res, 401, { error: 'Board PIN required' });
     const event = { id: id(), attendees: [], createdAt: new Date().toISOString() };
-    const err = applyFields(event, body, true);
+    const err = applyFields(event, body, true) || pastStart(event.start);
     if (err) return send(res, 400, { error: err });
     const routeWarning = await refreshRoute(event, null);
     store.events.push(event);
@@ -177,7 +183,7 @@ async function handleApi(req, res) {
   if (!action && method === 'PATCH') {
     if (!isBoard(req)) return send(res, 401, { error: 'Board PIN required' });
     const draft = { ...event };
-    const err = applyFields(draft, body, false);
+    const err = applyFields(draft, body, false) || (draft.start !== event.start ? pastStart(draft.start) : null);
     if (err) return send(res, 400, { error: err });
     const routeWarning = await refreshRoute(draft, logic.routePoints(event));
     Object.assign(event, draft);

@@ -69,8 +69,18 @@ test('board can paste a Google Maps link to fill in the route', async () => {
   assert.match((await call('/route-link', 'POST', { url: 'https://example.com' }, true)).body.error, /Only Google Maps/);
 });
 
-test('RSVPs close once the event starts', async () => {
-  const { body: e } = await call('/events', 'POST', { title: 'Track day', start: new Date(Date.now() - 3600e3).toISOString(), destination: 'Silverstone' }, true);
+test('a start time in the past is refused, and RSVPs close once the event starts', async () => {
+  const past = new Date(Date.now() - 3600e3).toISOString();
+  const refused = await call('/events', 'POST', { title: 'Track day', start: past, destination: 'Silverstone' }, true);
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /already passed/);
+  // Posted as it starts (a few minutes' grace): allowed, and RSVPs are closed.
+  const { body: e } = await call('/events', 'POST', { title: 'Track day', start: new Date(Date.now() - 60e3).toISOString(), destination: 'Silverstone' }, true);
   assert.equal(e.closed, true);
   assert.equal((await call(`/events/${e.id}/rsvp`, 'POST', { name: 'Late' })).status, 409);
+  assert.equal((await call(`/events/${e.id}`, 'PATCH', { start: past }, true)).status, 400, 'moving a date into the past is refused');
+  assert.equal((await call(`/events/${e.id}`, 'PATCH', { description: 'Helmets' }, true)).status, 200, 'other edits still save');
+  const fixed = await call(`/events/${e.id}`, 'PATCH', { start: new Date(Date.now() + 864e5).toISOString() }, true);
+  assert.equal(fixed.body.closed, false, 'fixing the date reopens RSVPs');
+  assert.equal((await call(`/events/${e.id}/rsvp`, 'POST', { name: 'Late' })).status, 201);
 });

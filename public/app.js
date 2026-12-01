@@ -233,7 +233,11 @@ async function renderEvent(id) {
         try { await api(`/events/${e.id}/cancel`, { method: 'POST', body: my }); remember(e.id, null); toast('RSVP cancelled'); route(); }
         catch (err) { toast(err.message); }
       } }, "Can't make it"));
-  } else if (!e.closed) {
+  } else if (e.closed) {
+    rsvp = h('p', { class: 'closed-note' },
+      e.past ? 'This event has finished, so RSVPs are closed.' : 'This event has started, so RSVPs are closed.',
+      isBoard() ? ` Started ${fmtDate(e.start)}, ${fmtTime(e.start)}. If that's wrong, tap Edit below and change the start time.` : '');
+  } else {
     const full = e.capacity && e.going.length >= e.capacity;
     rsvp = h('div', { class: 'panel' }, h('form', { onsubmit: async (ev) => {
       ev.preventDefault();
@@ -377,7 +381,7 @@ function renderForm(e) {
     } },
       field('Title', input('title', { required: true, maxlength: 80, placeholder: 'e.g. Sunday Breakfast Run' })),
       h('div', { class: 'grid2' },
-        field('Start', input('start', { type: 'datetime-local', required: true })),
+        field('Start', input('start', { type: 'datetime-local', required: true, min: creating ? toLocalInput(new Date().toISOString()) : null })),
         field('Finish · optional', input('end', { type: 'datetime-local' }))),
       h('div', { class: 'route-box' },
         field('Google Maps link', link, 'Plan the drive in Google Maps, tap Share and paste the link here. The places below fill themselves in.'),

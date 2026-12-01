@@ -16,6 +16,9 @@ test('reads api=1 links, old saddr/daddr links and single places', () => {
 test('copes with Share text, dropped pins and "My location"', () => {
   assert.deepEqual(parseMapsLink('Check out this route https://www.google.com/maps/dir/My+Location/50.85914,-0.75331/Midhurst').places, ['50.85914,-0.75331', 'Midhurst']);
   assert.ok(parseMapsLink('https://maps.app.goo.gl/AbC123').short);
+  // The iPhone Share link (taken from a real one), read without opening it
+  const share = 'https://maps.app.goo.gl/?utm_campaign=ml-le&apn=com.google.android.apps.maps&link=https%3A%2F%2Fwww.google.com%2Fmaps%2Fdir%2F105%2BCalderbraes%2BAve%2C%2BUddingston%2C%2BGlasgow%2BG71%2B6ES%2FNorth%2BBerwick%2FGalashiels%2FDumfries%2FGlasgow%2F%4055.56%2C-3.48%2C6z%2Fdata%3D!4m17&isi=585027354';
+  assert.deepEqual(parseMapsLink(share).places, ['105 Calderbraes Ave, Uddingston, Glasgow G71 6ES', 'North Berwick', 'Galashiels', 'Dumfries', 'Glasgow']);
 });
 
 test('refuses links that are not Google Maps', () => {

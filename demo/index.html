@@ -149,6 +149,8 @@ input:focus, textarea:focus { outline: none; border-color: var(--black); box-sha
 input.filled, textarea.filled { animation: filled 1.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { input.filled, textarea.filled { animation: none; } }
 
+.closed-note { margin: 0 0 16px; padding: 16px 20px; background: var(--grey-1); border-left: 3px solid var(--red); color: var(--grey-4); }
+
 #toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20;
   background: var(--black); color: var(--white); padding: 14px 22px; font-size: 14px;
@@ -355,6 +357,8 @@ function parseMapsLink(text) {
   const u = toUrl(text);
   if (!u) return { error: 'That doesn’t look like a link.' };
   if (!isGoogleHost(u.hostname)) return { error: 'Only Google Maps links can fill in the places. The link is kept as the route to follow.' };
+  // The iPhone Share button can give maps.app.goo.gl/?link=<the full link>: read that directly.
+  if (isShortLink(u) && u.searchParams.get('link')) return parseMapsLink(u.searchParams.get('link'));
   if (isShortLink(u)) return { short: true };
 
   let places = [];
@@ -756,7 +760,11 @@ async function renderEvent(id) {
         try { await api(`/events/${e.id}/cancel`, { method: 'POST', body: my }); remember(e.id, null); toast('RSVP cancelled'); route(); }
         catch (err) { toast(err.message); }
       } }, "Can't make it"));
-  } else if (!e.closed) {
+  } else if (e.closed) {
+    rsvp = h('p', { class: 'closed-note' },
+      e.past ? 'This event has finished, so RSVPs are closed.' : 'This event has started, so RSVPs are closed.',
+      isBoard() ? ` Started ${fmtDate(e.start)}, ${fmtTime(e.start)}. If that's wrong, tap Edit below and change the start time.` : '');
+  } else {
     const full = e.capacity && e.going.length >= e.capacity;
     rsvp = h('div', { class: 'panel' }, h('form', { onsubmit: async (ev) => {
       ev.preventDefault();
@@ -900,7 +908,7 @@ function renderForm(e) {
     } },
       field('Title', input('title', { required: true, maxlength: 80, placeholder: 'e.g. Sunday Breakfast Run' })),
       h('div', { class: 'grid2' },
-        field('Start', input('start', { type: 'datetime-local', required: true })),
+        field('Start', input('start', { type: 'datetime-local', required: true, min: creating ? toLocalInput(new Date().toISOString()) : null })),
         field('Finish · optional', input('end', { type: 'datetime-local' }))),
       h('div', { class: 'route-box' },
         field('Google Maps link', link, 'Plan the drive in Google Maps, tap Share and paste the link here. The places below fill themselves in.'),
